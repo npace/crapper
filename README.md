@@ -1,6 +1,6 @@
 # crapper
 
-CRAP scores for Clojure, Java, Go, TypeScript, Rust, Python, and Swift. One run detects the language of each source file, applies that language's complexity and coverage rules, and writes the snapshot [uml-viewer](https://github.com/unclebob/uml-viewer) already reads.
+CRAP scores for Clojure, Java, Go, TypeScript, Rust, Python, Swift, and GDScript (Godot 4). One run detects the language of each source file, applies that language's complexity and coverage rules, and writes the snapshot [uml-viewer](https://github.com/unclebob/uml-viewer) already reads.
 
 The formula is the one from [crap4clj](https://github.com/unclebob/crap4clj), [crap4java](https://github.com/unclebob/crap4java), and [crap4go](https://github.com/unclebob/crap4go):
 
@@ -53,6 +53,7 @@ uml-viewer groups entries by `:namespace` and joins each operation on `:name`. `
 | Rust | `crate::module`, or `crate::module::Type` | the function or method name |
 | Python | the dotted module path, or `module.Class` | the function or method name |
 | Swift | the module, or `Module.Type` | the function, method, initializer, subscript, or property |
+| GDScript | the dotted file path without `.gd` (`scripts.player`), or `scripts.player.Inner` for an inner class | the function name; the constructor is `_init` |
 
 Rename or move is a new entry. There is no identity matching across runs.
 
@@ -76,6 +77,19 @@ Entries are top-level functions, methods on classes, structs, enums, actors, ext
 
 The namespace is the module, or `Module.Type` for a member (`Module.Outer.Inner` for a nested type, `Module.Array` for an extension). The module is the SwiftPM target whose path contains the file, otherwise the directory under `Sources/`, otherwise the nearest `.xcworkspace`, or an `.xcodeproj` when that directory has no workspace, otherwise the dotted directory path with `src/` removed. uml-viewer groups on that namespace and joins `:name`. mutator uses the same function list, including each entry's byte span, so a nested closure's mutations belong to the enclosing function.
 
+GDScript counts `if`, `elif`, `while`, `for`, each `match` branch including the wildcard `_` (as the other languages count `default`), each `when` guard, the conditional expression `a if c else b`, and each `and` / `or` / `&&` / `||`. `not`, `!`, `in`, `is`, and `as` are not decisions. `1, 2:` is one branch. Entries are `func`, `static func`, and `_init`, at top level or in an inner `class`: the same functions [dryer](https://github.com/unclebob/dryer) compares. A lambda stays inside the function that contains it. A property `set` / `get` accessor and a lambda bound to a top-level `var` are not entries, so their decisions are not scored. `test_*.gd` files and `tests/` are tests. `addons/` (third-party plugins) and `.godot/` (the editor cache) are skipped.
+
+GDScript has no coverage command yet. A default run warns and scores GDScript at 0% unless an LCOV report is already on disk; `--no-coverage` scores complexity only. To score real coverage, write `target/coverage/gdscript/lcov.info` (any `target/coverage/**/lcov.info` or `coverage/**/lcov.info` is read) and pass `--use-existing-coverage`. The report needs, per file:
+
+```text
+SF:scripts/player.gd        # relative to the project root, absolute, or res://scripts/player.gd
+DA:<line>,<hits>            # one per executable line, 1-based; any hit count above 0 is covered
+BRDA:<line>,<block>,<branch>,<taken or ->   # optional
+end_of_record
+```
+
+A file is matched by path suffix, so `res://` and absolute paths both work while the suffix is unique. A function's coverage is its `BRDA` branches taken over branches between its `func` line and its last line, or, with no `BRDA` there, its `DA` lines with hits over its `DA` lines. A function the report does not cover scores 0%. Other records (`FN`, `FNDA`, `LF`, `LH`) are ignored.
+
 ## Coverage commands
 
 By default a run deletes the previous report for each language it is about to measure and regenerates it:
@@ -89,6 +103,7 @@ By default a run deletes the previous report for each language it is about to me
 | Rust | `cargo llvm-cov` or `cargo tarpaulin`, per Cargo package | `target/coverage/rust/lcov.info` |
 | Python | `coverage run` with pytest or unittest, then `coverage lcov` | `target/coverage/python/lcov.info` |
 | Swift | `swift test --enable-code-coverage`, then `llvm-cov export` (JSON by default); or `xcodebuild test -enableCodeCoverage YES` and `xcrun xccov view --report --json` | `target/coverage/swift/**/*.json` |
+| GDScript | none yet: a warning, then any LCOV already on disk | `target/coverage/gdscript/lcov.info` |
 
 A missing tool or a failed test run scores that language at 0% and still writes the snapshot. Pass `--coverage-command` to replace those defaults with one command of your own. `--no-coverage` is the run that leaves coverage and CRAP as N/A.
 

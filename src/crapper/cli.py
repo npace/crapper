@@ -30,6 +30,7 @@ _TEST_PATTERNS = ", ".join(
         *[f"*{suffix}" for suffix in CLOJURE_TEST_SUFFIXES],
         *[f"*{suffix}" for suffix in JS_TEST_SUFFIXES],
         "test_*.py",
+        "test_*.gd",
         "*_test.py",
         "conftest.py",
         "*Tests.swift",
@@ -79,6 +80,7 @@ Coverage, when it is produced:
   Python       coverage.py LCOV, via pytest or unittest, per project
   Swift        swift test --enable-code-coverage, then llvm-cov JSON;
                or xcodebuild test and xcrun xccov view --report --json
+  GDScript     none yet; pass --use-existing-coverage to read an LCOV report
 
 uml-viewer joins .metrics/crap.edn on :namespace and :name.
   Clojure      the ns, and the defn name
@@ -88,6 +90,7 @@ uml-viewer joins .metrics/crap.edn on :namespace and :name.
   Rust         crate::module, or crate::module::Type for methods
   Python       dotted module path, or module.Class for methods
   Swift        the module, or Module.Type for methods and properties
+  GDScript     dotted file path (scripts.player), or scripts.player.Inner
 """
 
 
