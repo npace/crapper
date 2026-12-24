@@ -169,7 +169,7 @@ def test_help_and_unknown_option(capsys):
     assert "Module.Type" in help_text
     assert "test_*.gd" in help_text
     assert "scripts.player.Inner" in help_text
-    assert "GDScript     none yet" in help_text
+    assert "GDScript     make coverage" in help_text
     assert run(["--not-an-option"]) == 1
     assert run(["--root"]) == 1
     assert run(["--threshold", "nope"]) == 1

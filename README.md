@@ -79,7 +79,7 @@ The namespace is the module, or `Module.Type` for a member (`Module.Outer.Inner`
 
 GDScript counts `if`, `elif`, `while`, `for`, each `match` branch including the wildcard `_` (as the other languages count `default`), each `when` guard, the conditional expression `a if c else b`, and each `and` / `or` / `&&` / `||`. `not`, `!`, `in`, `is`, and `as` are not decisions. `1, 2:` is one branch. Entries are `func`, `static func`, and `_init`, at top level or in an inner `class`: the same functions [dryer](https://github.com/unclebob/dryer) compares. A lambda stays inside the function that contains it. A property `set` / `get` accessor and a lambda bound to a top-level `var` are not entries, so their decisions are not scored. `test_*.gd` files and `tests/` are tests. `addons/` (third-party plugins) and `.godot/` (the editor cache) are skipped.
 
-GDScript has no coverage command yet. A default run warns and scores GDScript at 0% unless an LCOV report is already on disk; `--no-coverage` scores complexity only. To score real coverage, write `target/coverage/gdscript/lcov.info` (any `target/coverage/**/lcov.info` or `coverage/**/lcov.info` is read) and pass `--use-existing-coverage`. The report needs, per file:
+GDScript coverage is `make coverage`, run in the project root (the `--root` directory); it must write `target/coverage/gdscript/lcov.info`. With no `Makefile` the run warns and skips GDScript coverage. A failed `make coverage`, or one that writes no report, warns and scores GDScript at 0%. Whenever GDScript functions are scored with coverage and no LCOV `SF` record under the root names a `.gd` file, the run warns that GDScript coverage will score 0%. `--use-existing-coverage` reads a report already on disk (any `target/coverage/**/lcov.info` or `coverage/**/lcov.info`) without running `make`. The report needs, per file:
 
 ```text
 SF:scripts/player.gd        # relative to the project root, absolute, or res://scripts/player.gd
@@ -103,7 +103,7 @@ By default a run deletes the previous report for each language it is about to me
 | Rust | `cargo llvm-cov` or `cargo tarpaulin`, per Cargo package | `target/coverage/rust/lcov.info` |
 | Python | `coverage run` with pytest or unittest, then `coverage lcov` | `target/coverage/python/lcov.info` |
 | Swift | `swift test --enable-code-coverage`, then `llvm-cov export` (JSON by default); or `xcodebuild test -enableCodeCoverage YES` and `xcrun xccov view --report --json` | `target/coverage/swift/**/*.json` |
-| GDScript | none yet: a warning, then any LCOV already on disk | `target/coverage/gdscript/lcov.info` |
+| GDScript | `make coverage` in the project root | `target/coverage/gdscript/lcov.info` |
 
 A missing tool or a failed test run scores that language at 0% and still writes the snapshot. Pass `--coverage-command` to replace those defaults with one command of your own. `--no-coverage` is the run that leaves coverage and CRAP as N/A.
 

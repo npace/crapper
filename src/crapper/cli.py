@@ -80,7 +80,8 @@ Coverage, when it is produced:
   Python       coverage.py LCOV, via pytest or unittest, per project
   Swift        swift test --enable-code-coverage, then llvm-cov JSON;
                or xcodebuild test and xcrun xccov view --report --json
-  GDScript     none yet; pass --use-existing-coverage to read an LCOV report
+  GDScript     make coverage in the project root, writing
+               target/coverage/gdscript/lcov.info
 
 uml-viewer joins .metrics/crap.edn on :namespace and :name.
   Clojure      the ns, and the defn name
@@ -321,6 +322,18 @@ def _coverage_bundle(options: Options, root: Path, files: list[Path]):
     return load_bundle(root)
 
 
+_NO_GDSCRIPT_REPORT = (
+    "No GDScript coverage report under the root; GDScript coverage will score 0%."
+)
+
+
+def _warn_missing_gdscript_report(bundle: CoverageBundle | None, entries) -> None:
+    if bundle is None or bundle.has_lcov_with_suffix(".gd"):
+        return
+    if any(entry.language == "gdscript" for entry in entries):
+        print(_NO_GDSCRIPT_REPORT, file=sys.stderr)
+
+
 def _threshold_status(options: Options, entries) -> int:
     if options.threshold is None:
         return 0
@@ -349,7 +362,9 @@ def run(argv: list[str] | None = None) -> int:
         print("No source files to analyze.")
         return 0
 
-    entries = analyze_files(files, root, _coverage_bundle(options, root, files))
+    bundle = _coverage_bundle(options, root, files)
+    entries = analyze_files(files, root, bundle)
+    _warn_missing_gdscript_report(bundle, entries)
     metrics = write_metrics(entries, root)
     print(format_report(entries), end="", flush=True)
     print(f"Wrote {metrics}", file=sys.stderr)

@@ -890,14 +890,22 @@ def _cover_rust(root: Path, files: list[Path]) -> None:
             _warn(f"Rust coverage exited {code} in {module}. Rust coverage will score 0%.")
 
 
-def _cover_gdscript(_root: Path, _files: list[Path]) -> None:
-    """GDScript has no coverage tool yet; a report already on disk is still read."""
+GDSCRIPT_REPORT = Path("target", "coverage", "gdscript", "lcov.info")
 
-    _warn(
-        "No GDScript coverage tool. GDScript coverage will score 0% unless an LCOV "
-        "report is on disk: write target/coverage/gdscript/lcov.info and pass "
-        "--use-existing-coverage."
-    )
+
+def _cover_gdscript(root: Path, _files: list[Path]) -> None:
+    """`make coverage` in the project root writes target/coverage/gdscript/lcov.info."""
+
+    if not (root / "Makefile").is_file():
+        _warn("No Makefile; skipping GDScript coverage.")
+        return
+    report = root / GDSCRIPT_REPORT
+    report.unlink(missing_ok=True)
+    code = run_shell(["make", "coverage"], root)
+    if code != 0:
+        _warn(f"GDScript coverage exited {code}. GDScript coverage will score 0%.")
+    elif not report.is_file():
+        _warn(f"make coverage wrote no {GDSCRIPT_REPORT.as_posix()}. GDScript coverage will score 0%.")
 
 
 _COVERERS = {

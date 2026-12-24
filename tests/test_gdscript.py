@@ -1,5 +1,7 @@
 """GDScript (Godot 4) files are found, split into functions, and scored."""
 
+import pytest
+
 from crapper.cli import run
 from crapper.discover import is_test_file, iter_source_files, language_of
 from crapper.languages.gdscript import functions_in_source
@@ -209,10 +211,89 @@ def test_a_file_the_report_does_not_mention_scores_zero(tmp_path):
     assert ":crap 6.0" in text
 
 
-def test_a_default_run_warns_that_gdscript_has_no_coverage_tool(tmp_path, capsys):
+_REPORT = ("target", "coverage", "gdscript", "lcov.info")
+_FULL = "SF:scripts/player.gd\nDA:1,1\nDA:2,1\nDA:3,1\nDA:4,1\nend_of_record\n"
+
+
+def _game(tmp_path, makefile=True):
     script = tmp_path / "scripts" / "player.gd"
     _write_file(script, _CHOOSE)
+    if makefile:
+        _write_file(tmp_path / "Makefile", "coverage:\n\ttrue\n")
+    return script
+
+
+def test_a_default_run_runs_make_coverage_in_the_root(tmp_path, monkeypatch, capsys):
+    script = _game(tmp_path)
+    stale = tmp_path.joinpath(*_REPORT)
+    _write_file(stale, "SF:old.gd\nend_of_record\n")
+    calls = []
+
+    def make(command, cwd):
+        calls.append((command, cwd, stale.exists()))
+        _write_file(stale, _FULL)
+        return 0
+
+    monkeypatch.setattr("crapper.runners.run_shell", make)
     assert run_coverage(tmp_path, [script], None) == 0
-    err = capsys.readouterr().err
-    assert "GDScript coverage will score 0%" in err
-    assert "--use-existing-coverage" in err
+    assert calls == [(["make", "coverage"], tmp_path.resolve(), False)]
+    assert capsys.readouterr().err == ""
+
+
+def test_the_default_run_scores_the_report_make_wrote(tmp_path, monkeypatch):
+    _game(tmp_path)
+
+    def make(command, cwd):
+        _write_file(cwd.joinpath(*_REPORT), _FULL)
+        return 0
+
+    monkeypatch.setattr("crapper.runners.run_shell", make)
+    # conftest stubs the CLI's coverage run; make is faked, so the real one is safe.
+    monkeypatch.setattr("crapper.cli.run_coverage", run_coverage)
+    assert run(["--root", str(tmp_path), "scripts"]) == 0
+    text = (tmp_path / ".metrics" / "crap.edn").read_text(encoding="utf-8")
+    assert ":coverage 100.0" in text
+
+
+def test_a_failed_make_coverage_warns(tmp_path, monkeypatch, capsys):
+    script = _game(tmp_path)
+    monkeypatch.setattr("crapper.runners.run_shell", lambda command, cwd: 2)
+    run_coverage(tmp_path, [script], None)
+    assert "GDScript coverage exited 2. GDScript coverage will score 0%." in capsys.readouterr().err
+
+
+def test_no_makefile_skips_gdscript_coverage(tmp_path, monkeypatch, capsys):
+    script = _game(tmp_path, makefile=False)
+    monkeypatch.setattr("crapper.runners.run_shell", lambda command, cwd: pytest.fail("ran"))
+    run_coverage(tmp_path, [script], None)
+    assert "No Makefile; skipping GDScript coverage." in capsys.readouterr().err
+
+
+def test_a_make_that_writes_no_report_warns(tmp_path, monkeypatch, capsys):
+    script = _game(tmp_path)
+    monkeypatch.setattr("crapper.runners.run_shell", lambda command, cwd: 0)
+    run_coverage(tmp_path, [script], None)
+    assert "make coverage wrote no target/coverage/gdscript/lcov.info" in capsys.readouterr().err
+
+
+_NO_REPORT = "No GDScript coverage report under the root; GDScript coverage will score 0%."
+
+
+def test_scoring_gdscript_with_no_gdscript_report_warns(tmp_path, capsys):
+    _game(tmp_path)
+    _write_file(tmp_path / "coverage" / "lcov.info", "SF:src/app.py\nDA:1,1\nend_of_record\n")
+    assert run(["--root", str(tmp_path), "--use-existing-coverage", "scripts"]) == 0
+    assert _NO_REPORT in capsys.readouterr().err
+
+
+def test_a_gdscript_report_or_no_coverage_does_not_warn(tmp_path, capsys):
+    _report(tmp_path, _FULL)
+    assert _NO_REPORT not in capsys.readouterr().err
+    assert run(["--root", str(tmp_path), "--no-coverage", "scripts"]) == 0
+    assert _NO_REPORT not in capsys.readouterr().err
+
+
+def test_no_gdscript_files_does_not_warn(tmp_path, capsys):
+    _write_file(tmp_path / "src" / "app.py", "def run():\n    return 1\n")
+    assert run(["--root", str(tmp_path), "--use-existing-coverage", "src"]) == 0
+    assert _NO_REPORT not in capsys.readouterr().err
