@@ -19,6 +19,7 @@ from crapper.languages.treesitter import (
     complexity,
     descendants,
     end_line,
+    inside,
     node_text,
     parse,
     start_line,
@@ -54,15 +55,6 @@ def _skip(node) -> bool:
     return node.type == "class_definition"
 
 
-def _nested(node) -> bool:
-    current = node.parent
-    while current is not None:
-        if current.type in _NEST:
-            return True
-        current = current.parent
-    return False
-
-
 def _file_namespace(path: str, source_root: str | None) -> str:
     relative = strip_root(path.replace("\\", "/"), source_root)
     if relative.endswith(".gd"):
@@ -83,7 +75,7 @@ def functions_in_source(
     module = _file_namespace(path, source_root)
     found: list[Function] = []
     for node in descendants(tree.root_node):
-        if node.type not in _FUNCTIONS or _nested(node):
+        if node.type not in _FUNCTIONS or inside(node, _NEST):
             continue
         classes = ancestor_names(data, node, "class_definition", "name")
         found.append(
