@@ -890,6 +890,16 @@ def _cover_rust(root: Path, files: list[Path]) -> None:
             _warn(f"Rust coverage exited {code} in {module}. Rust coverage will score 0%.")
 
 
+def _cover_gdscript(_root: Path, _files: list[Path]) -> None:
+    """GDScript has no coverage tool yet; a report already on disk is still read."""
+
+    _warn(
+        "No GDScript coverage tool. GDScript coverage will score 0% unless an LCOV "
+        "report is on disk: write target/coverage/gdscript/lcov.info and pass "
+        "--use-existing-coverage."
+    )
+
+
 _COVERERS = {
     "clojure": _cover_clojure_files,
     "java": _cover_java,
@@ -898,14 +908,15 @@ _COVERERS = {
     "python": _cover_python,
     "rust": _cover_rust,
     "swift": _cover_swift,
+    "gdscript": _cover_gdscript,
 }
 
 
 def _cover_present(root: Path, files: list[Path]) -> None:
     languages = _languages_in(files)
-    for language in ("clojure", "java", "go", "typescript", "python", "rust", "swift"):
+    for language, cover in _COVERERS.items():
         if language in languages:
-            _COVERERS[language](root, files)
+            cover(root, files)
 
 
 def run_coverage(root: Path, files: list[Path], command: str | None) -> int:

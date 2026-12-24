@@ -1,7 +1,9 @@
 """GDScript (Godot 4) files are found, split into functions, and scored."""
 
+from crapper.cli import run
 from crapper.discover import is_test_file, iter_source_files, language_of
 from crapper.languages.gdscript import functions_in_source
+from crapper.runners import run_coverage
 
 
 def _touch(path):
@@ -162,3 +164,55 @@ def test_entries_record_lines_and_language():
         ("b", 6, 9, "gdscript", "game/main.gd"),
     ]
     assert found[0].namespace == "game.main"
+
+
+_CHOOSE = "func choose(x):\n\tif x:\n\t\treturn 1\n\treturn 0\n"
+
+
+def _report(tmp_path, lcov):
+    _write_file(tmp_path / "scripts" / "player.gd", _CHOOSE)
+    _write_file(tmp_path / "target" / "coverage" / "gdscript" / "lcov.info", lcov)
+    code = run(["--root", str(tmp_path), "--use-existing-coverage", "scripts"])
+    assert code == 0
+    return (tmp_path / ".metrics" / "crap.edn").read_text(encoding="utf-8")
+
+
+def _write_file(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_lcov_line_hits_give_coverage_and_crap(tmp_path):
+    text = _report(tmp_path, "SF:scripts/player.gd\nDA:1,1\nDA:2,4\nDA:3,0\nDA:4,4\nend_of_record\n")
+    assert ':name "choose"' in text
+    assert ":complexity 2" in text
+    assert ":coverage 75.0" in text
+    assert ":crap 2.0625" in text
+
+
+def test_branch_records_win_over_line_hits(tmp_path):
+    lcov = "SF:scripts/player.gd\nDA:1,1\nDA:2,1\nDA:3,1\nDA:4,1\nBRDA:2,0,0,1\nBRDA:2,0,1,0\nend_of_record\n"
+    text = _report(tmp_path, lcov)
+    assert ":coverage 50.0" in text
+    assert ":crap 2.5" in text
+
+
+def test_godot_res_paths_and_absolute_paths_match_by_suffix(tmp_path):
+    for sf in ("res://scripts/player.gd", str(tmp_path / "scripts" / "player.gd")):
+        text = _report(tmp_path, f"SF:{sf}\nDA:1,1\nDA:2,1\nDA:3,1\nDA:4,1\nend_of_record\n")
+        assert ":coverage 100.0" in text, sf
+
+
+def test_a_file_the_report_does_not_mention_scores_zero(tmp_path):
+    text = _report(tmp_path, "SF:scripts/other.gd\nDA:1,1\nend_of_record\n")
+    assert ":coverage 0.0" in text
+    assert ":crap 6.0" in text
+
+
+def test_a_default_run_warns_that_gdscript_has_no_coverage_tool(tmp_path, capsys):
+    script = tmp_path / "scripts" / "player.gd"
+    _write_file(script, _CHOOSE)
+    assert run_coverage(tmp_path, [script], None) == 0
+    err = capsys.readouterr().err
+    assert "GDScript coverage will score 0%" in err
+    assert "--use-existing-coverage" in err
