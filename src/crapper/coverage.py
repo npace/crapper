@@ -790,6 +790,11 @@ class CoverageBundle:
                     found.append(parts)
         self.source_parts = found
 
+    def has_lcov_with_suffix(self, suffix: str) -> bool:
+        """True when some LCOV `SF` path ends with `suffix`, such as `.gd`."""
+
+        return any(normalize_path(key).endswith(suffix) for key in self.lcov)
+
     def percent_for(self, function: Function) -> float | None:
         if function.language in {"java", "go", "swift"}:
             return _named_percent(self, function)

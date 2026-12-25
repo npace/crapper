@@ -77,6 +77,17 @@ def ancestor_names(data: bytes, node, kind: str, *name_types: str) -> list[str]:
     return names
 
 
+def inside(node, types) -> bool:
+    """True when any ancestor of `node` has one of `types`."""
+
+    current = node.parent
+    while current is not None:
+        if current.type in types:
+            return True
+        current = current.parent
+    return False
+
+
 def descendants(node):
     stack = [node]
     while stack:

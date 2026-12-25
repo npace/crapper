@@ -1,4 +1,8 @@
-"""Find source files and decide which language each one is written in."""
+"""Find source files and decide which language each one is written in.
+
+A Godot project keeps third-party plugins in `addons/` and the editor cache in
+`.godot/`; neither is the project's own code. dryer skips the same folders.
+"""
 
 import os
 from pathlib import Path
@@ -21,6 +25,7 @@ EXTENSIONS = {
     ".rs": "rust",
     ".py": "python",
     ".swift": "swift",
+    ".gd": "gdscript",
 }
 
 SKIP_DIRS = {
@@ -44,6 +49,8 @@ SKIP_DIRS = {
     ".build",
     ".swiftpm",
     "DerivedData",
+    "addons",
+    ".godot",
 }
 
 TEST_DIRS = {"test", "tests", "spec", "specs", "__tests__"}
@@ -99,7 +106,7 @@ def is_test_file(path: str | Path) -> bool:
         return True
     if name == "conftest.py":
         return True
-    if name.endswith("_test.py") or (name.startswith("test_") and name.endswith(".py")):
+    if name.endswith("_test.py") or (name.startswith("test_") and name.endswith((".py", ".gd"))):
         return True
     if _swift_test(file_path):
         return True

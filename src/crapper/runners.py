@@ -890,6 +890,24 @@ def _cover_rust(root: Path, files: list[Path]) -> None:
             _warn(f"Rust coverage exited {code} in {module}. Rust coverage will score 0%.")
 
 
+GDSCRIPT_REPORT = Path("target", "coverage", "gdscript", "lcov.info")
+
+
+def _cover_gdscript(root: Path, _files: list[Path]) -> None:
+    """`make coverage` in the project root writes target/coverage/gdscript/lcov.info."""
+
+    if not (root / "Makefile").is_file():
+        _warn("No Makefile; skipping GDScript coverage.")
+        return
+    report = root / GDSCRIPT_REPORT
+    report.unlink(missing_ok=True)
+    code = run_shell(["make", "coverage"], root)
+    if code != 0:
+        _warn(f"GDScript coverage exited {code}. GDScript coverage will score 0%.")
+    elif not report.is_file():
+        _warn(f"make coverage wrote no {GDSCRIPT_REPORT.as_posix()}. GDScript coverage will score 0%.")
+
+
 _COVERERS = {
     "clojure": _cover_clojure_files,
     "java": _cover_java,
@@ -898,14 +916,15 @@ _COVERERS = {
     "python": _cover_python,
     "rust": _cover_rust,
     "swift": _cover_swift,
+    "gdscript": _cover_gdscript,
 }
 
 
 def _cover_present(root: Path, files: list[Path]) -> None:
     languages = _languages_in(files)
-    for language in ("clojure", "java", "go", "typescript", "python", "rust", "swift"):
+    for language, cover in _COVERERS.items():
         if language in languages:
-            _COVERERS[language](root, files)
+            cover(root, files)
 
 
 def run_coverage(root: Path, files: list[Path], command: str | None) -> int:

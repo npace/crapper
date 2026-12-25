@@ -10,6 +10,7 @@ _SOURCES = [
     ("python", "def run():\n    return 1\n", "src/app.py", "run"),
     ("rust", "pub fn open() {}\n", "src/lib.rs", "open"),
     ("swift", "func open() {}\n", "Sources/Demo/Box.swift", "open"),
+    ("gdscript", "func open():\n\tpass\n", "scripts/box.gd", "open"),
 ]
 
 
